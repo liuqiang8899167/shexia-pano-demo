@@ -2,6 +2,20 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#222821;color:#fff;font:14px system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}canvas,#shade{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#shade{background:linear-gradient(#171d1a99,transparent 25%,transparent 70%,#161c18aa);pointer-events:none}button,input,select{font:inherit;border:0;border-radius:20px;padding:10px 15px;cursor:pointer;max-width:100%}button{background:#232a22c9;color:white;backdrop-filter:blur(10px)}button:hover,button:focus-visible{background:#55604c}header{position:fixed;top:max(20px,env(safe-area-inset-top));left:4%;right:4%;display:flex;justify-content:space-between;align-items:start;pointer-events:none}header div+div{pointer-events:auto;display:flex;gap:6px}h1{font-size:clamp(24px,4vw,38px);letter-spacing:.1em;margin:5px 0;font-weight:500;text-shadow:0 2px 8px #0006}small{letter-spacing:.18em;font-size:11px}nav{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;max-width:94vw;gap:8px;overflow:auto;padding:5px}nav button{flex:none;display:flex;align-items:center;gap:10px;padding:6px 17px 6px 6px;border-radius:13px}nav img{width:62px;height:43px;object-fit:cover;border-radius:9px}nav .on{background:#f8f5ec;color:#283729}#markers button{position:fixed;transform:translate(-50%,-50%);padding:9px 17px;display:flex;align-items:center;gap:9px;white-space:nowrap;box-shadow:0 2px 14px #0003;border:1px solid #ffffff85}#markers b{border:solid white;border-width:3px 3px 0 0;width:12px;height:12px;transform:translateY(3px) rotate(-45deg)}aside{position:fixed;right:3%;top:94px;width:276px;padding:16px;background:#f6f4eef5;color:#3d4434;border-radius:16px;max-height:calc(100dvh - 190px);overflow:auto}aside input,aside select,aside button{width:100%;border-radius:9px;margin:4px 0}aside button{background:#4d5442}aside p{margin:8px 0;line-height:1.6;font-size:13px}#aim,#note{pointer-events:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-shadow:0 0 5px #222;font-size:32px}#note{font-size:13px;top:auto;bottom:95px;background:#1f261edb;border-radius:20px;padding:8px 14px;width:max-content;max-width:88vw}#note:empty,[hidden]{display:none!important}@media(max-width:650px){header button{padding:9px 11px}aside{top:auto;bottom:90px;width:94%;max-height:29dvh}nav img{width:44px;height:33px}small{letter-spacing:.06em}nav button{padding-right:12px}}
 aside{box-shadow:0 10px 50px #0003}#panel button:hover{background:#343f2c}#aim{font-weight:300;filter:drop-shadow(0 0 2px #000)}#markers button{min-height:44px}#markers b{flex:none}#markers button{max-width:185px;white-space:normal;text-align:left}#markers{position:fixed;inset:0;pointer-events:none}#markers button{pointer-events:auto}#brand{letter-spacing:1px}#note{z-index:2}button:disabled{opacity:.5}#room{max-width:50vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav{overscroll-behavior:contain}body{user-select:none}input{user-select:text}
+
+button{backdrop-filter:none}#markers button{left:0;top:0;will-change:transform;padding:8px 13px;border-radius:24px;font-size:14px;background:#1a241fd9;gap:8px}
+#markers button.chosen{outline:2px solid #deedb4;background:#374632}
+#markers b,#dir{font:600 22px/1 Arial;width:24px;height:24px;text-align:center;border:none;display:inline-block}
+#panel{width:min(304px,42vw);top:82px;right:2%;padding:15px;font-size:12px;max-height:calc(100dvh - 166px);overscroll-behavior:contain}
+#panel input,#panel select,#panel button{font-size:13px;padding:8px 9px;border:1px solid #cccfc4}
+#panel input,#panel select{background:white;color:#252c24}
+.pair,.row,.check{display:flex;align-items:center;gap:8px}.pair>*{flex:1;min-width:0}
+#panel input[type=checkbox]{width:auto;accent-color:#485740}#panel input[type=range]{flex:1;min-width:60px;accent-color:#485740;padding:0}
+#panel output{width:32px}#panel hr{border:0;border-top:1px solid #c7cabc;margin:10px 0}
+#panel p{margin:3px 0 0;font-size:12px}#panel #remove{color:#953923;background:#fff6ef}
+#markers{z-index:1}header,nav,aside{z-index:2}#note{z-index:3}#aim{z-index:1}
+#rail{scrollbar-width:none;width:max-content}#rail::-webkit-scrollbar{display:none}
+@media(max-width:700px){#panel{width:94vw;top:auto;bottom:82px;max-height:31dvh}}
 </style><body><canvas id="c"></canvas><div id="shade"></div><div id="markers"></div>
 <header><div><small id="brand"></small><h1 id="room"></h1></div><div><button id="reset">复位</button><button id="full">全屏</button></div></header>
 <nav id="rail"></nav><div id="aim" hidden>＋</div>
@@ -16,17 +30,19 @@ try{
  if(!file){$('note').textContent='请从完整的漫游分享链接进入';return}
  $('note').textContent='正在打开全景…';
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(secret.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
- const res=await fetch('./t/'+file+'.bin',{cache:'no-store',referrerPolicy:'no-referrer'});
+ const res=await fetch('./t/'+file+'.bin',{cache:'force-cache',referrerPolicy:'no-referrer'});
  if(!res.ok)throw Error();
  const data=new Uint8Array(await res.arrayBuffer());
  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12));
  state=JSON.parse(new TextDecoder().decode(plain));
  if(!state.rooms.length||state.rooms.some(r=>!r.src.startsWith('data:image/jpeg;base64,')))throw Error();
 }catch{$('note').textContent='暂时无法打开，请确认链接完整，稍后刷新重试';return}
+state.edit=false;
 const rooms=state.rooms;
+for(const r of rooms)if(typeof r.thumb!=='string'||!r.thumb.startsWith('data:image/jpeg;base64,'))delete r.thumb;
 
   const canvas = document.getElementById("c");
-  const gl = canvas.getContext("webgl", { antialias: true });
+  const gl = canvas.getContext("webgl", { antialias: false, alpha:false, depth:false, stencil:false });
   if (!gl) { document.body.innerHTML = "<p style='color:#fff;padding:24px'>当前浏览器不支持 WebGL 全景渲染</p>"; return; }
   const vs = "attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}";
   const fs = "precision highp float;varying vec2 v;uniform sampler2D t;uniform float lon,lat,fov,asp;void main(){float f=tan(radians(fov)*0.5);vec3 d=normalize(vec3(v.x*f*asp,v.y*f,1.0));float cl=cos(radians(lat)),sl=sin(radians(lat));vec3 r1=vec3(d.x,d.y*cl-d.z*sl,d.y*sl+d.z*cl);float co=cos(radians(lon)),so=sin(radians(lon));vec3 dir=vec3(r1.x*co+r1.z*so,r1.y,-r1.x*so+r1.z*co);float u=atan(dir.x,dir.z)/(6.28318530718)+0.5;float vv=asin(clamp(dir.y,-1.0,1.0))/3.14159265359+0.5;gl_FragColor=texture2D(t,vec2(u,1.0-vv));}";
@@ -38,46 +54,205 @@ const rooms=state.rooms;
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const uLon = gl.getUniformLocation(prog, "lon"), uLat = gl.getUniformLocation(prog, "lat"), uFov = gl.getUniformLocation(prog, "fov"), uAsp = gl.getUniformLocation(prog, "asp");
 
 
-let index=0,ready=false,token=0,lon=0,lat=0,fov=74,timer,drag,editing=false;
+function balance(pixels,w,h,band){
+ const stride=w*4,weight=new Float32Array(band),delta=new Float32Array(h*3)
+ for(let x=0;x<band;x++){const t=x/band;weight[x]=0.5*(1-t)*(1-t)*(1+2*t)}
+ let before=0,after=0;
+ for(let y=0;y<h;y++)for(let c=0;c<3;c++){
+  const i=y*stride+c,j=i+stride-4
+  delta[y*3+c]=pixels[j]-pixels[i];before+=Math.abs(delta[y*3+c])
+ }
+ for(let y=0;y<h;y++)for(let c=0;c<3;c++){
+  const i=y*stride+c,j=i+stride-4,d=delta[y*3+c];
+  let mean=0; for(let k=-4;k<=4;k++)mean+=delta[Math.min(h-1,Math.max(0,y+k))*3+c]/9;
+  const low=Math.max(-38,Math.min(38,mean))
+  for(let x=0;x<band;x++){
+   const correction=low*weight[x]+(d-low)*0.5*Math.max(0,1-x/5)**2
+   pixels[i+x*4]+=correction;pixels[j-x*4]-=correction
+  }
+  after+=Math.abs(pixels[j]-pixels[i])
+ }
+ return [before/(h*3),after/(h*3)]
+}
+
+let index=0,ready=false,token=0,lon=0,lat=0,fov=74,timer,drag,editing=!!state.edit,selected=-1;
 const rad=Math.PI/180,here=()=>rooms[index],text=(id,t)=>$(id).textContent=t;
-function note(t){text('note',t);clearTimeout(timer);timer=setTimeout(()=>text('note',''),3700)}
-function draw(){
- if(!ready)return;
+const editor=!!$('panel'), markers=$('markers'),rail=$('rail');
+function note(t){text('note',t);clearTimeout(timer);timer=setTimeout(()=>text('note',''),3000)}
+function report(){
+ if(editor&&parent!==window)parent.postMessage({kind:'tour-state',editing:editing||!ready,draft:{name:state.name,rooms:rooms.map(({src,thumb,...r})=>r)}},'*')
+}
+function displayName(i){
+ const n=rooms[i].name;
+ return rooms.some((r,j)=>j!==i&&r.name===n)?n+' · '+(i+1):n
+}
+const clip=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
+let frame=0,settle=0,moving=false,vx=0,vy=0,prev=0;
+function fit(){
+ const scale=Math.min(devicePixelRatio||1,Math.sqrt((moving?850000:2750000)/Math.max(1,innerWidth*innerHeight)),moving?1:2);
+ const w=Math.max(1,Math.round(innerWidth*scale)),h=Math.max(1,Math.round(innerHeight*scale))
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
+}
+function request(){if(!frame)frame=requestAnimationFrame(paint)}
+function motion(){
+ moving=true;clearTimeout(settle);settle=setTimeout(()=>{moving=false;request()},160);request()
+}
+function paint(now){
+ frame=0;if(!ready)return
+ if(!drag&&Math.abs(vx)+Math.abs(vy)>.003){
+  const dt=clip(now-prev,1,32),damp=Math.exp(-dt/145)
+  lon+=vx*dt;lat=clip(lat+vy*dt,-89,89);vx*=damp;vy*=damp;motion()
+ }
+ prev=now;fit()
  const asp=canvas.width/canvas.height,k=Math.tan(fov*rad/2);
- gl.uniform1f(uLon,lon);gl.uniform1f(uLat,lat);gl.uniform1f(uFov,fov);gl.uniform1f(uAsp,asp);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ gl.uniform1f(uLon,lon%360);gl.uniform1f(uLat,lat);gl.uniform1f(uFov,fov);gl.uniform1f(uAsp,asp);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ const t=lat*rad,ct=Math.cos(t),st=Math.sin(t)
  here().links.forEach(({a,b},i)=>{
- const h=(a-lon)*rad,p=b*rad,t=lat*rad,x=Math.sin(h)*Math.cos(p),y=-Math.sin(p),z=Math.cos(h)*Math.cos(p),d=z*Math.cos(t)-y*Math.sin(t);
- const u=x/(d*k*asp),v=(y*Math.cos(t)+z*Math.sin(t))/(d*k),el=$('markers').children[i];
- el.hidden=d<=0||Math.abs(u)>.98||Math.abs(v)>.95;el.style.left='clamp(63px,'+((1+u)*50)+'%,calc(100% - 63px))';el.style.top=(1-v)*50+'%';
- })}
-function resize(){const scale=Math.min(2,devicePixelRatio);canvas.width=innerWidth*scale;canvas.height=innerHeight*scale;gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);draw()}
+ const h=(a-lon)*rad,p=b*rad,x=Math.sin(h)*Math.cos(p),y=-Math.sin(p),z=Math.cos(h)*Math.cos(p),d=z*ct-y*st;
+ const u=x/(d*k*asp),v=(y*ct+z*st)/(d*k),el=markers.children[i];
+ const hide=d<=0||Math.abs(u)>.99||Math.abs(v)>.99
+ if(el.hidden!==hide)el.hidden=hide
+ if(!hide)el.style.transform='translate3d('+((1+u)*innerWidth/2)+'px,'+((1-v)*innerHeight/2)+'px,0) translate(-50%,-50%)'
+ })
+}
+function stop(){drag=null;vx=vy=0;moving=false;clearTimeout(settle)}
+function showMarkers(){
+ markers.replaceChildren()
+ here().links.forEach((link,i)=>{
+ const btn=document.createElement('button'),arrow=document.createElement('b')
+ arrow.textContent='↑';arrow.style.transform='rotate('+(Number(link.angle)||0)+'deg)'
+ btn.append(arrow,link.label||displayName(link.to))
+ btn.title='前往 '+displayName(link.to);btn.classList.toggle('chosen',editing&&selected===i)
+ btn.onclick=()=>{if(editing){selectLink(i,false)}else go(link.to)}
+ markers.append(btn)
+ })
+ markers.hidden=!ready;request()
+}
+function labels(){
+ text('room',displayName(index));text('brand',state.name+'  /  '+String(index+1).padStart(2,'0')+' · '+rooms.length);document.title=state.name
+ rooms.forEach((s,i)=>{rail.children[i].lastChild.textContent=displayName(i);rail.children[i].className=i===index?'on':''})
+}
+function fillRail(){
+ rooms.forEach((s,i)=>{
+ const btn=document.createElement('button'),img=new Image;img.alt='';img.decoding='async';img.loading='lazy';img.src=s.thumb||s.src
+ btn.append(img,document.createTextNode(displayName(i)));btn.onclick=()=>go(i);rail.append(btn)
+ })
+}
 function renderUI(){
- const r=here();text('room',r.name);text('brand',state.name+'  /  '+String(index+1).padStart(2,'0')+' · '+rooms.length);document.title=state.name;
- $('rail').replaceChildren();$('markers').replaceChildren();
- rooms.forEach((s,i)=>{let btn=document.createElement('button'),im=new Image;im.src=s.src;im.alt='';btn.append(im,s.name);btn.className=i===index?'on':'';btn.onclick=()=>go(i);$('rail').append(btn);});
- $('rail').children[index].scrollIntoView({block:'nearest',inline:'nearest'});
- r.links.forEach(({to},i)=>{let btn=document.createElement('button');btn.append(document.createElement('b'),(editing?'移除 · ':'')+rooms[to].name);btn.onclick=()=>{if(editing){r.links.splice(i,1);renderUI()}else go(to)};$('markers').append(btn)});
- $('markers').hidden=!ready;draw()
+ labels();showMarkers()
+ rail.children[index].scrollIntoView({block:'nearest',inline:'nearest'})
+ if(!editor)return
+ $('nameInput').value=here().name;$('titleInput').value=state.name;text('edit',editing?'预览漫游':'继续编辑')
+ $('panel').hidden=$('aim').hidden=!editing
+ $('target').replaceChildren()
+ rooms.forEach((s,i)=>{if(i!==index)$('target').add(new Option((i+1)+' · '+displayName(i),i))})
+ $('blend').checked=here().seam!==false
+ selectLink(selected,false);report()
 }
-function go(i){
- index=i;const r=here(),seq=++token;ready=false;lon=r.a;lat=r.b;fov=r.f||74;renderUI();const im=new Image;
- im.onload=()=>{if(seq!==token)return;let source=im;
- const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);if(im.width>limit){source=document.createElement('canvas');source.width=limit;source.height=limit/2;source.getContext('2d').drawImage(im,0,0,limit,limit/2)}
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);ready=true;$('markers').hidden=false;draw()};
- im.onerror=()=>note('图片读取失败，请切换空间');im.src=r.src
+const cache=new Map()
+function texture(i,img){
+ const r=rooms[i],limit=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),w=Math.min(img.naturalWidth,limit),h=w/2
+ const pad=document.createElement('canvas');pad.width=w;pad.height=h
+ const ctx=pad.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h)
+ if(r.seam!==false){
+ const band=Math.max(6,Math.round(w*.009)),slice=document.createElement('canvas');slice.width=band*2;slice.height=h
+ const edges=slice.getContext('2d',{willReadFrequently:true})
+ edges.drawImage(pad,0,0,band,h,0,0,band,h);edges.drawImage(pad,w-band,0,band,h,band,0,band,h)
+ const strip=edges.getImageData(0,0,2*band,h);balance(strip.data,2*band,h,band)
+ ctx.putImageData(strip,0,0,0,0,band,h);ctx.putImageData(strip,w-2*band,0,band,0,band,h)
+ }
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex)
+ for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
+ for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pad);pad.width=1
+ if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(tex);throw Error('texture')}
+ return tex
 }
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,lon,lat,e.pointerId]};
-canvas.onpointermove=e=>{if(!drag||drag[4]!==e.pointerId)return;lon=drag[2]-(e.clientX-drag[0])*fov/innerHeight;lat=Math.max(-89,Math.min(89,drag[3]+(e.clientY-drag[1])*fov/innerHeight));draw()};
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>drag=null;canvas.onwheel=e=>{fov=Math.min(100,Math.max(38,fov+e.deltaY*.04));draw()};
-$('reset').onclick=()=>go(index);$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{note('请使用浏览器全屏模式')}};
-addEventListener('resize',resize);resize();go(0);note('拖动环视，点击箭头或下方缩略图切换空间')
+function evict(i){if(cache.has(i)){gl.deleteTexture(cache.get(i));cache.delete(i)}}
+function go(i,keep=false){
+ stop();const r=rooms[i],seq=++token;index=i;ready=false;selected=-1
+ if(!keep){lon=r.a;lat=r.b;fov=r.f||74}
+ renderUI()
+ const done=tex=>{
+  cache.delete(i);cache.set(i,tex);gl.bindTexture(gl.TEXTURE_2D,tex)
+  ready=true;report();markers.hidden=false;request()
+ }
+ if(cache.has(i)){done(cache.get(i));return}
+ const img=new Image;img.decoding='async';
+ const fail=()=>{if(seq===token)note('图片加载失败，请切换房间重试')}
+ img.onload=()=>{if(seq!==token)return;try{
+  if(cache.size>=2)evict(cache.keys().next().value)
+  done(texture(i,img))
+ }catch{fail()}}
+ img.onerror=fail;img.src=r.src
+}
+canvas.onpointerdown=e=>{
+ if(!e.isPrimary||!ready)return;stop();canvas.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId}
+}
+canvas.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return
+ const scale=fov/innerHeight,dx=(drag.x-e.clientX)*scale,dy=(e.clientY-drag.y)*scale,dt=Math.max(6,e.timeStamp-drag.t)
+ lon+=dx;lat=clip(lat+dy,-89,89)
+ vx=clip(.55*vx+.45*dx/dt,-.22,.22);vy=clip(.55*vy+.45*dy/dt,-.16,.16)
+ drag={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId};motion()
+}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+ if(!drag||drag.id!==e.pointerId)return
+ if(editing||e.timeStamp-drag.t>65||e.type==='pointercancel'||matchMedia('(prefers-reduced-motion: reduce)').matches)vx=vy=0
+ drag=null;prev=performance.now();request()
+}
+canvas.onwheel=e=>{e.preventDefault();fov=clip(fov+e.deltaY*.04,38,100);motion()}
+$('reset').onclick=()=>go(index)
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{note('请使用浏览器全屏模式')}}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();note('显存不足，请刷新页面')})
+canvas.addEventListener('webglcontextrestored',()=>location.reload())
+
+function selectLink(i,focus){
+ selected=i
+ const link=here().links[i]
+ $('which').replaceChildren(new Option('＋ 新建箭头',-1))
+ here().links.forEach((l,j)=>$('which').add(new Option((j+1)+' · '+(l.label||displayName(l.to))+' → '+displayName(l.to),j)))
+ $('which').value=String(i)
+ $('target').value=String(link?.to??(index+1)%rooms.length)
+ $('caption').value=link?.label||'';$('caption').placeholder=displayName(Number($('target').value))
+ $('angle').value=String(link?.angle||0);direction()
+ $('remove').hidden=$('move').hidden=!link
+ text('place',link?'保存箭头修改':'在十字处新增箭头')
+ if(focus&&link){stop();lon=link.a;lat=link.b}
+ showMarkers()
+}
+function direction(){
+ const value=Number($('angle').value)
+ text('degree',value+'°');$('dir').style.transform='rotate('+value+'deg)'
+}
+if(editor){
+ $('edit').onclick=()=>{editing=!editing;selected=-1;if(!editing)go(0);else renderUI()}
+ $('start').onclick=()=>{Object.assign(here(),{a:lon,b:lat,f:fov});report();note('已记录当前空间的初始视角')}
+ $('titleInput').onchange=e=>{state.name=e.target.value.trim()||state.name;labels();report()}
+ $('nameInput').onchange=e=>{here().name=e.target.value.trim()||here().name;labels();report();showMarkers()}
+ $('which').onchange=e=>selectLink(Number(e.target.value),true)
+ $('target').onchange=e=>{$('caption').placeholder=displayName(Number(e.target.value))}
+ $('angle').oninput=direction
+ $('place').onclick=()=>{
+  const to=Number($('target').value)
+  if(!rooms[to]||index===to)return note('请选择其他房间')
+  const fields={to,label:$('caption').value.trim(),angle:Number($('angle').value)}
+  if(selected===-1){
+   if(here().links.some(l=>Math.abs(Math.sin((l.a-lon)*rad/2))<.025&&Math.abs(l.b-lat)<3))return note('此处已有箭头，请转动视角后再放置')
+   selected=here().links.push({a:lon,b:lat,...fields})-1
+  }else Object.assign(here().links[selected],fields)
+  selectLink(selected,false);report();note('已保存。可选择「新建箭头」继续添加')
+ }
+ $('move').onclick=()=>{if(selected<0)return;Object.assign(here().links[selected],{a:lon,b:lat});showMarkers();report();note('位置已更新')}
+ $('remove').onclick=()=>{if(selected<0)return;here().links.splice(selected,1);selectLink(-1,false);report()}
+ $('seam').onclick=()=>{stop();lon=180;lat=0;fov=65;request();note('画面正中是左右接缝，可开关过渡对照')}
+ $('blend').onchange=e=>{here().seam=e.target.checked;evict(index);go(index,true)}
+}
+fillRail();addEventListener('resize',request);resizeStart()
+function resizeStart(){fit();go(0);note(editor?'点击箭头编辑，或选择新建箭头':'拖动环视 · 点击箭头进入其他空间')}
 })()
 </script></body></html>
