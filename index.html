@@ -58,7 +58,7 @@ function draw(){
  const u=x/(d*k*asp),v=(y*Math.cos(t)+z*Math.sin(t))/(d*k),el=$('markers').children[i];
  el.hidden=d<=0||Math.abs(u)>.98||Math.abs(v)>.95;el.style.left='clamp(63px,'+((1+u)*50)+'%,calc(100% - 63px))';el.style.top=(1-v)*50+'%';
  })}
-function resize(){const scale=Math.min(2,devicePixelRatio);canvas.width=innerWidth*scale;canvas.height=innerHeight*scale;draw()}
+function resize(){const scale=Math.min(2,devicePixelRatio);canvas.width=innerWidth*scale;canvas.height=innerHeight*scale;gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);draw()}
 function renderUI(){
  const r=here();text('room',r.name);text('brand',state.name+'  /  '+String(index+1).padStart(2,'0')+' · '+rooms.length);document.title=state.name;
  $('rail').replaceChildren();$('markers').replaceChildren();
